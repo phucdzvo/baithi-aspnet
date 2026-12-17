@@ -19,11 +19,20 @@ jobs:
       - name: Build va publish
         run: dotnet publish -c Release -o ./publish
 
+      - name: Cai lftp
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Tam tat web (app_offline)
+        run: |
+          echo "<h1>Dang cap nhat...</h1>" > app_offline.htm
+          lftp -u "${{ secrets.FTP_USERNAME }},${{ secrets.FTP_PASSWORD }}" ${{ secrets.FTP_SERVER }} -e "set ftp:ssl-allow no; put app_offline.htm -o /www.hoangphucmnm.somee.com/app_offline.htm; bye"
+          sleep 10
+
       - name: Upload qua FTP len Somee
-        uses: SamKirkland/FTP-Deploy-Action@v4.3.5
-        with:
-          server: ${{ secrets.FTP_SERVER }}
-          username: ${{ secrets.FTP_USERNAME }}
-          password: ${{ secrets.FTP_PASSWORD }}
-          local-dir: ./publish/
-          server-dir: /www.hoangphucmnm.somee.com/
+        run: |
+          lftp -u "${{ secrets.FTP_USERNAME }},${{ secrets.FTP_PASSWORD }}" ${{ secrets.FTP_SERVER }} -e "set ftp:ssl-allow no; mirror -R --overwrite --parallel=4 ./publish/ /www.hoangphucmnm.somee.com/; bye"
+
+      - name: Bat lai web
+        if: always()
+        run: |
+          lftp -u "${{ secrets.FTP_USERNAME }},${{ secrets.FTP_PASSWORD }}" ${{ secrets.FTP_SERVER }} -e "set ftp:ssl-allow no; rm -f /www.hoangphucmnm.somee.com/app_offline.htm; bye"
